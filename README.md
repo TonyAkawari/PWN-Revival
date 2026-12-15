@@ -6,6 +6,8 @@ your own PC stands in for them.
 > Unofficial fan project, not affiliated with or endorsed by the makers of PWND. It contains **no game files**: you
 > need your own copy of PWND installed through Steam. See [NOTICE.md](NOTICE.md).
 
+FEEL FREE TO FORK AND MAKE AN ACTUAL ONLINE LAN/P2P OR MASSIVE SERVER GOING!
+
 ## What you need
 - Windows 10 or 11, 64-bit
 - PWND (Steam app 553660), **build 2018.5.0-80954**. That's the last version; other builds are refused.
