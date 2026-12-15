@@ -1,0 +1,21 @@
+# build output (download releases instead)
+/build/
+/dist/
+/PWND Launcher.exe
+__pycache__/
+*.pyc
+
+# never commit: made from the game, or personal
+*.pak
+*.uasset
+*.uexp
+*.ubulk
+*.dmp
+*.log
+*.log.old
+PWNDClient*.exe
+gamedata.json
+pwnd_profile*.json
+pwnd_progress*.json
+pwnd_settings.json
+PWND-report-*.zip
