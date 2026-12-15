@@ -819,7 +819,7 @@ namespace PwndLauncher
             "Click an option to change it.",
             "Bot difficulty in Quick Play. Custom Match has its own setting in the lobby.",
             "FINISHED: the 5 maps with final art. ALL 16: adds the 11 unfinished ones, also in Custom Match and Practice.",
-            "Quick Play picks from the 4 classic modes or from all 15.",
+            "CLASSIC: solo and team Deathmatch and Pwn. ALL 11: also Golden Gun, Pwn Zone, Gold Rush and more.",
             "ALL: every cosmetic is yours. EARN: start with the basics and win the rest from loot crates.",
             "How the game window opens. GAME SETTING keeps what you chose in the game's own options.",
             "TEXTURED: materials from the finished maps. ORIGINAL: checkerboard. To make your own, see the textures folder.",
@@ -830,7 +830,7 @@ namespace PwndLauncher
             string[] labels = {
                 "BOTS  " + DiffNames[optDifficulty],
                 "MAPS  " + (optAllMaps ? "ALL 16" : "FINISHED"),
-                "MODES  " + (optAllModes ? "ALL 15" : "CLASSIC"),
+                "MODES  " + (optAllModes ? "ALL 11" : "CLASSIC"),
                 "UNLOCKS  " + (optUnlockAll ? "ALL" : "EARN"),
                 "SCREEN  " + WindowNames[optWindow],
                 "UNFINISHED MAPS  " + (optTextures ? "TEXTURED" : "ORIGINAL"),

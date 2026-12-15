@@ -45,7 +45,7 @@ def _about():
         game = setup_game.find_game()
         size = os.path.getsize(os.path.join(game, setup_game.ORIG))
         lines.append(f'Game found; exe is {"build " + GAME_BUILD if size == setup_game.EXE_SIZE else f"UNEXPECTED ({size} bytes)"}')
-        for rel in (setup_game.PATCHED, setup_game.APPID, setup_game.PANEL, setup_game.MAPS, setup_game.MATERIALS):
+        for rel in (setup_game.PATCHED, setup_game.APPID, setup_game.PANEL, setup_game.LISTS, setup_game.MATERIALS, setup_game.MODES, setup_game.GOLD):
             lines.append(f'  {os.path.basename(rel)}: {"yes" if os.path.exists(os.path.join(game, rel)) else "no"}')
     except Exception as e:
         lines.append(f'Game: {e}')

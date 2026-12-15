@@ -10,6 +10,7 @@ import time
 import uuid
 
 from itemtable import FINISHED_MAPS
+from modes import CLASSIC, CUSTOM_ONLY, FLAGS, PLAYABLE, map_for
 from names import DEFAULT_NAME, shown_name
 from paths import GAMEDATA, PROFILE, PROGRESS, SETTINGS
 from storage import read_save, write_save
@@ -217,7 +218,7 @@ def record_match(pr, minutes, custom):
 DEFAULT_SETTINGS = {
     'bot_difficulty': 1,          # game enum: 0 Easy, 1 Medium, 2 Hard, 3 Dynamic, 4 Random, 5 Random per spawn
     'quick_maps': 'finished',     # 'finished' (5 art-complete maps) or 'all' (16, most are grey prototypes)
-    'quick_modes': 'classic',     # 'classic' (DM, TDM, Pwn, Team Pwn) or 'all' (15 modes)
+    'quick_modes': 'classic',     # 'classic' (DM, TDM, Pwn, Team Pwn) or 'all' (11 modes)
     'unlock_all': True,           # False: start with the default cosmetics and earn the rest from loot crates
 }
 # cumulative XP needed for levels 1..21 (DT_XP_Curve in the game files); +10000 per level after that
@@ -404,27 +405,54 @@ def handle(method, path, q, body):
 # The client joins a match with the console command  "open <netAddress>:<port>?playerId=..."
 # once the lobby is IN_MATCH and the game server is AWAITING_PLAYERS or later. We hand it a
 # local map URL as netAddress, so "open" loads the map here with bots filling the empty slots.
-CLASSIC_MODES = ('GameMode_Deathmatch_C', 'GameMode_TeamDeathmatch_C', 'GameMode_Pwn_C', 'GameMode_TeamPwn_C')
-ALL_MODES = CLASSIC_MODES + (
-    'GameMode_GoldenGun_C', 'GameMode_TeamGoldenGun_C', 'GameMode_KOTH_C', 'GameMode_TeamKOTH_C', 'GameMode_CTF_C',
-    'GameMode_GoldRush_C', 'GameMode_TeamGoldRush_C', 'GameMode_PwnBall_C', 'GameMode_PwnZone_TeamClassic_C',
-    'GameMode_PwnZone_TeamDominion_C', 'GameMode_PwnZone_TeamSiege_C')
 DEFAULT_PLAYERS = 8     # you + 7 bots
 MATCHMAKER_ID = '66a60ce7-ebdc-41a5-acd1-175b39ce2cd6'
 QUICK_LOBBY_SECONDS = 30   # Quick Play: time in the lobby to pick a character (readying up starts sooner)
 
 
-def quick_pools():
-    """-> (map paths, game mode classes) Quick Play picks from."""
+def quick_matches():
+    """-> {game mode class: [maps it can be played on]} for Quick Play."""
     st, data = settings(), gamedata()
-    maps = [p for p in data['maps'].values() if st.get('quick_maps') == 'all' or p.rsplit('/', 1)[-1] in FINISHED_MAPS]
-    names = ALL_MODES if st.get('quick_modes') == 'all' else CLASSIC_MODES
-    return maps, [m for m in data['modes'].values() if m.rsplit('.', 1)[-1] in names]
+    maps = [p for p in data['maps'].values() if st.get('quick_maps') == 'all' or _asset(p) in FINISHED_MAPS]
+    out = {}
+    for mode in data['modes'].values():
+        name = _class(mode)
+        if name in (PLAYABLE if st.get('quick_modes') == 'all' else CLASSIC) and name not in CUSTOM_ONLY:
+            out[mode] = [m for m in maps if fits(mode, m)]
+    return {mode: where for mode, where in out.items() if where}
+
+
+def _asset(path):
+    return path.rsplit('/', 1)[-1]
+
+
+def _class(mode):
+    return mode.rsplit('.', 1)[-1]
+
+
+def fits(mode, map_path):
+    """Does the map have what the mode needs (a hill, a cash machine...)?"""
+    only = PLAYABLE.get(_class(mode))
+    return not only or _asset(map_path) in only
+
+
+def pick_match(mode=None, map_path=None):
+    """Fill in a random mode and map. If both were chosen but don't go together, the mode wins: without its
+    objective it could never be won."""
+    matches, every_map = quick_matches(), [*gamedata()['maps'].values(), FLAGS]
+    if not mode:
+        mode = random.choice([m for m, where in matches.items() if not map_path or map_path in where]
+                             or [m for m in matches if _class(m) in CLASSIC])
+    if map_path and fits(mode, map_path):
+        return mode, map_path
+    return mode, random.choice(matches.get(mode) or [m for m in every_map if fits(mode, m)] or every_map)
 
 
 # matches in progress; a restart forgets them, which is fine
 STATE = {'tickets': {}, 'lobbies': {}, 'servers': {}, 'created': {}, 'joined': {}, 'credited': set(), 'paid': set(),
          'start_at': {}, 'ready_at': {}, 'parties': {}}
+
+NOTES = []                # lines for the server log
 
 
 def _now():
@@ -466,13 +494,11 @@ def _loadout_opts(loadout):
 
 def _match_url(lobby_settings, loadout=None):
     data = gamedata()
-    maps, modes = quick_pools()
     # on Start Match the host appends its lobby bot choice to the map:
     #   "PM_Holtz_Master?bAllowReplacementPlayerBots=true?PlayerBotAutoFillSize=9?PlayerBotDifficulty=2"
     map_value, _, map_opts = str(lobby_settings.get('map') or '').partition('?')
     opts = dict(o.split('=', 1) for o in map_opts.split('?') if '=' in o)
-    mp = _resolve(map_value, data['maps']) or random.choice(maps)
-    md = _resolve(lobby_settings.get('gameMode'), data['modes']) or random.choice(modes)
+    md, mp = pick_match(_resolve(lobby_settings.get('gameMode'), data['modes']), _resolve(map_value, data['maps']))
     players = int(lobby_settings.get('maxPlayers') or 0) or DEFAULT_PLAYERS
     # the custom lobby's AUTO-FILL BOTS dropdown arrives only as autoBalanceTeams (false = Disabled)
     bots = players - 1 if lobby_settings.get('autoBalanceTeams', True) else 0
@@ -490,7 +516,7 @@ def _match_url(lobby_settings, loadout=None):
         extra += f'?MatchDurationSeconds={secs}'
     # the trailing ?pwndport option absorbs the ":<port>" the client appends to netAddress
     extra += _loadout_opts(loadout)
-    return (f'{mp}?game={md}?bAllowReplacementPlayerBots=true'
+    return (f'{map_for(md, mp)}?game={md}?bAllowReplacementPlayerBots=true'
             f'?PlayerBotAutoFillSize={bots}?PlayerBotDifficulty={difficulty}{extra}?pwndport')
 
 
@@ -524,8 +550,8 @@ def _filler(lobby_id, i, team):
 
 def _new_lobby(settings, custom, in_match, lid=None, creator=None):
     lid = lid or str(uuid.uuid4())
-    maps, modes = quick_pools()
-    s = {'autoBalanceTeams': True, 'map': random.choice(maps), 'gameMode': random.choice(modes),
+    mode, map_path = pick_match()
+    s = {'autoBalanceTeams': True, 'map': map_path, 'gameMode': mode,
          'matchScoreGoal': 0, 'matchTime': 0, 'maxPlayers': DEFAULT_PLAYERS, 'timeToStart': None,
          'visibility': 'PUBLIC', 'customData': '', 'invitedPlayerIds': []}
     if isinstance(settings, dict):
@@ -686,6 +712,8 @@ def match_routes(method, parts, q, body):
             _tick(STATE['lobbies'][s['lobbyId']])
             s = STATE['servers'].get(parts[1])
         if s and s['status'] == 'IN_PROGRESS':
-            STATE['joined'].setdefault(parts[1], time.time())   # connecting; don't hand this lobby out again
+            if parts[1] not in STATE['joined']:
+                STATE['joined'][parts[1]] = time.time()      # connecting; don't hand this lobby out again
+                NOTES.append('match: ' + s['netAddress'].split('?bAllow')[0])
         return (200, s) if s else _missing('server')
     return None

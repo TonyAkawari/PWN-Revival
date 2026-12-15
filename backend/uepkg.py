@@ -205,6 +205,7 @@ class Package:
         pos['asset_registry_off'] = r.o; r.o += 4
         pos['bulk_start'] = r.o; r.o += 8
         self.bulk_start_pos = pos['bulk_start']
+        self.field_pos = pos
         pos['world_tile_off'] = r.o; r.o += 4
         chn = r.i32(); r.o += 4 * chn
         pos['preload_count'] = r.o; r.o += 4
@@ -224,6 +225,83 @@ class Package:
             v = struct.unpack_from('<q', out, p)[0]
             struct.pack_into('<q', out, p, v + delta)
         return bytes(out), delta
+
+    # additions ---------------------------------------------------------------------------------
+    # New names and imports go to the end of their tables, so every existing index stays valid.
+    def export_name(self, i):
+        return self.names[struct.unpack_from('<i', self.exports[i], 16)[0]]
+
+    def add_name(self, name):
+        if name not in self.names:
+            self.names.append(name)
+        return self.names.index(name)
+
+    def add_import(self, class_package, class_name, outer, name):
+        """-> the index other tables use for it (negative)"""
+        self.imports.append([(self.add_name(class_package), 0), (self.add_name(class_name), 0), outer, (self.add_name(name), 0)])
+        return -len(self.imports)
+
+    def replace_import(self, old, new):
+        """Everything that is built from import `old` uses `new` instead. `old` stays in the table as a second
+        reference to its package, so no index moves and nothing asks for an object that doesn't exist."""
+        for e in self.exports:
+            for at in range(0, 16, 4):                        # class, super, template, outer
+                if struct.unpack_from('<i', e, at)[0] == old:
+                    struct.pack_into('<i', e, at, new)
+        s, raw = self.s, bytearray(self.raw)
+        for at in range(s['preload_off'], s['preload_off'] + 4 * s['preload_count'], 4):
+            if struct.unpack_from('<i', raw, at)[0] == old:
+                struct.pack_into('<i', raw, at, new)
+        self.raw = bytes(raw)
+        outer = self.imports[-new - 1][2]                     # the class; its own outer is the package
+        self.imports[-old - 1] = list(self.imports[-self.imports[-outer - 1][2] - 1])
+
+    def insert_data(self, export, data, needs):
+        """Put `data` at the start of an export's data; import `needs` must exist before that is read.
+        -> (uasset, uexp)"""
+        s, old = self.s, self.raw
+        added = (len(self.imports) - s['import_count']) * 28
+        assert s['import_off'] == self.name_end and s['export_off'] == self.name_end + 28 * s['import_count']
+        assert s['preload_off'] + 4 * s['preload_count'] == s['total_header']
+        # preload table: per export one block of four lists (counts at the end of the export entry). `needs` goes to
+        # the end of the second one, "create before this export's data is read".
+        preload = list(struct.unpack_from('<%di' % s['preload_count'], old, s['preload_off']))
+        deps = self.export_size - 20
+        first, a, b, c, d = struct.unpack_from('<5i', self.exports[export], deps)
+        at = first + a + b
+        preload.insert(at, needs)
+        size_at = self.serial_offset_pos() - 8
+        start = struct.unpack_from('<q', self.exports[export], size_at + 8)[0]
+        for i, e in enumerate(self.exports):
+            size, offset = struct.unpack_from('<qq', e, size_at)
+            if i == export:
+                struct.pack_into('<q', e, size_at, size + len(data))
+                struct.pack_into('<5i', e, deps, first, a, b + 1, c, d)
+                continue
+            if offset > start:
+                struct.pack_into('<q', e, size_at + 8, offset + len(data))
+            other = struct.unpack_from('<i', e, deps)[0]
+            if other >= at:
+                struct.pack_into('<i', e, deps, other + 1)
+        self.imports, new_imports = self.imports[:s['import_count']], self.imports[s['import_count']:]
+        out = bytearray(self.build()[0])                      # names, existing imports and exports, shifted offsets
+        new = Package(bytes(out), b'').s
+        extra = b''.join(struct.pack('<7i', *cp, *cn, outer, *on) for cp, cn, outer, on in new_imports)
+        pos = self.field_pos
+        for k in ('export_off', 'depends_off', 'softref_off', 'searchable_off', 'thumb_off', 'asset_registry_off',
+                  'world_tile_off', 'preload_off'):
+            if new[k] > 0:
+                struct.pack_into('<i', out, pos[k], new[k] + added)
+        struct.pack_into('<i', out, pos['import_count'], s['import_count'] + len(new_imports))
+        struct.pack_into('<i', out, pos['preload_count'], len(preload))
+        struct.pack_into('<i', out, pos['total_header'], new['total_header'] + added + 4)
+        struct.pack_into('<q', out, pos['bulk_start'], new['bulk_start'] + added + 4 + len(data))
+        for i in range(len(self.exports)):
+            p = new['export_off'] + i * self.export_size + size_at + 8
+            struct.pack_into('<q', out, p, struct.unpack_from('<q', out, p)[0] + added + 4)
+        out = out[:new['export_off']] + extra + out[new['export_off']:new['preload_off']] + struct.pack('<%di' % len(preload), *preload)
+        at = start - s['total_header']
+        return bytes(out), self.body[:at] + data + self.body[at:]
 
     def resized(self, grown):
         """Header for a .uexp whose single export became `grown` bytes longer."""

@@ -11,6 +11,7 @@ from PIL import Image
 import helpers
 
 import itemtable
+import modes
 import setup_game
 import textures
 from pakfile import PakReader
@@ -67,7 +68,7 @@ class RealGame(unittest.TestCase):
         try:
             for name in (original[key], original[key] + ' with a much longer name', 'X'):
                 itemtable.MAP_NAMES = {**original, key: name}
-                uasset, uexp, flags = itemtable.ItemTable(self.header, self.body).with_all_maps()
+                uasset, uexp, flags = itemtable.ItemTable(self.header, self.body).patched()
                 self.assertGreater(flags, 0)
                 t = self.check_table(uasset, uexp)
                 self.assertEqual(len(t.rows), len(itemtable.ItemTable(self.header, self.body).rows))
@@ -88,6 +89,62 @@ class RealGame(unittest.TestCase):
                 for used in Package(materials[name], materials[name[:-7] + '.uexp']).names:
                     if used.startswith('/Game/'):
                         self.assertIn(used.replace('/Game/', 'PWND/Content/', 1) + '.uasset', self.pak.entries)
+
+    def test_mode_list(self):
+        uasset, uexp, flags = itemtable.ItemTable(self.header, self.body).patched(modes.PLAYABLE, all_maps=False)
+        rows = self.check_table(uasset, uexp).rows.values()
+        on = {r['Asset'].rsplit('.', 1)[-1] for r in rows if 'GameMode_' in r.get('Asset', '') and r['bEnabledForPlay']}
+        self.assertEqual(on, set(modes.PLAYABLE))
+        self.assertEqual(flags, len(modes.PLAYABLE) - 2)              # two are on in the game already
+
+    def test_golden_maps(self):
+        files = modes.golden_files(self.pak)
+        self.assertEqual(len(files), 2 * len(modes.GOLD))
+        gun = {n for n in Package(self.pak.read(modes.GUN.replace('/Game/', 'PWND/Content/') + '.uasset'), b'').names}
+        for name in files:
+            if name.endswith('.umap'):
+                self.assertNotIn(name, self.pak.entries)              # a new map, next to the real one
+                p = Package(files[name], files[name[:-5] + '.uexp'])
+                self.assertFalse(p.verify_hashes())
+                self.assertFalse([n for n in p.names if n.endswith('MediumHealth_C')])
+                for class_package, _, outer, (obj, _) in p.imports:   # everything taken from the gun exists there
+                    if outer < 0 and 'GoldenGun_PickupFactory' in p.names[p.imports[-outer - 1][3][0]]:
+                        self.assertIn(p.names[obj], gun)
+
+    def test_scoreboards(self):
+        def parts(uasset, uexp):
+            """Every export as (name, data, what it needs), with names instead of numbers."""
+            p, out = Package(uasset, uexp), []
+            s = p.s
+            self.assertFalse(p.verify_hashes())
+            self.assertEqual(s['bulk_start'], len(uasset) + len(uexp) - 4)
+            self.assertEqual(s['total_header'], len(uasset))
+            preload = struct.unpack_from('<%di' % s['preload_count'], uasset, s['preload_off'])
+            for i, e in enumerate(p.exports):
+                size, offset = struct.unpack_from('<qq', e, p.serial_offset_pos() - 8)
+                first, *counts = struct.unpack_from('<5i', e, len(e) - 20)
+                needs = [p.export_name(k - 1) if k > 0 else p.names[p.imports[-k - 1][3][0]] for k in preload[first:first + sum(counts)]]
+                out.append((p.export_name(i), uexp[offset - len(uasset):][:size], needs))
+            return p, out
+
+        files = modes.mode_files(self.pak)
+        lobby = files.pop(modes.LOBBY)
+        self.assertEqual(sum(a != b for a, b in zip(lobby, self.pak.read(modes.LOBBY), strict=True)), 1)
+        self.assertEqual(len(files), 6)
+        for name in files:
+            if name.endswith('.uasset'):
+                body = name[:-7] + '.uexp'
+                _, before = parts(self.pak.read(name), self.pak.read(body))
+                p, after = parts(files[name], files[body])
+                for (n, data, needs), (n2, data2, needs2) in zip(before, after, strict=True):
+                    self.assertEqual(n, n2)
+                    if n.startswith('Default__'):
+                        self.assertEqual(data, data2[29:])
+                        self.assertEqual(p.names[struct.unpack_from('<i', data2)[0]], 'ScoreboardWidgetClass')
+                        self.assertEqual(p.names[p.imports[-struct.unpack_from('<i', data2, 25)[0] - 1][3][0]], 'BP_Scoreboard_C')
+                        self.assertEqual(sorted(needs + ['BP_Scoreboard_C']), sorted(needs2))
+                    else:
+                        self.assertEqual((data, needs), (data2, needs2))
 
     def looks(self, text, image=None):
         """material_files() with this materials.json."""

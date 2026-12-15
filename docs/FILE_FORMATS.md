@@ -23,5 +23,14 @@ renames the materials in that map's `.umap` header to names of the same length, 
 image becomes a copy of the 512×512 DXT5 texture `Gray03` with new pixels. Surfaces without a material use an engine grid
 texture (DXT5 for the pattern, BC5 for the relief).
 
+**Game modes** (`backend/modes.py`). `bEnabledForPlay` in the item table also decides what the lobby's MODE list offers. The
+list itself is hidden unless the account has the developer role (`DoesLocalUserHaveRole`); one byte in the script of
+`BP_LobbyScoreboard` makes it visible for everyone. CTF, PwnBall and Pwn Zone lack `ScoreboardWidgetClass`, so it is
+inserted into their default objects, with the import and the preload dependency it needs. The cooked loader stops the game
+with "Missing Dependency" when an object uses an import that isn't listed there, or one of two equal imports.
+
+**Golden Gun maps** are copies named `<map>_Gold` in which the medium health spawners have the class of the golden gun's
+spawner. Both come from the same base class, so their data fits.
+
 **Small paks crash the game.** It crashed while loading from a 20 KB pak; the same files in a pak of 1 MB work. `write_pak`
 adds padding.

@@ -118,14 +118,19 @@ class ItemTable:
         return {'items': list(self.rows), 'loot': loot, 'maps': maps, 'modes': modes,
                 'characters': {g: {'name': n, 'skin': skins.get(internal)} for g, (n, internal) in chars.items()}}
 
-    # ---- patched copy: all 16 maps selectable, with readable names
-    def with_all_maps(self):
-        """-> (uasset, uexp, number of flags switched on)"""
+    # ---- patched copy: more choice in the Custom Match and Practice lists
+    def patched(self, modes=(), all_maps=True):
+        """These game modes, and all 16 maps with readable names, can be chosen.
+        -> (uasset, uexp, number of flags switched on)"""
         wanted = FINISHED_MAPS + PROTOTYPE_MAPS
         body, flags, edits = bytearray(self.e), 0, []
         for guid, r in self.rows.items():
             name = r.get('Asset', '').rsplit('/', 1)[-1].split('.')[0]
-            if r.get('Class', '').endswith('.World') and name in wanted:
+            if r.get('Asset', '').rsplit('.', 1)[-1] in modes:
+                at = self.where[guid]['bEnabledForPlay'][1]
+                flags += body[at] == 0
+                body[at] = 1
+            if all_maps and r.get('Class', '').endswith('.World') and name in wanted:
                 for prop in ('bEnabledForPlay', 'bAllowSelection'):
                     at = self.where[guid][prop][1]
                     flags += body[at] == 0

@@ -139,6 +139,25 @@ class Matches(unittest.TestCase):
         for part in ('?PlayerBotAutoFillSize=5?', '?PlayerBotDifficulty=2?', '?SPCharacter=' + VEX.replace('-', '')):
             self.assertIn(part, url)
 
+    def test_modes_only_on_maps_that_have_their_objective(self):
+        r = fresh_data(quick_maps='all', quick_modes='all')
+        base = '/Game/Blueprints/GameModes/'
+        koth, gold = (f'{base}{n}.{n}_C' for n in ('GameMode_TeamKOTH', 'GameMode_TeamGoldRush'))
+        flash = '/Game/Levels/Release/FlashPoint/PM_FlashPoint_Master'
+        r.gamedata()['modes'].update(g3=koth, g4=gold)
+        r.gamedata()['maps'].update(m3=flash)
+        self.assertEqual(r.quick_matches(), {TEAM_PWN: [NEONY, WATTS, flash], koth: [flash], gold: [NEONY]})      # no CTF
+        for _ in range(60):
+            mode, where = r.pick_match()
+            self.assertIn(where, r.quick_matches()[mode])
+        self.assertEqual(r.pick_match(CTF, WATTS), (CTF, r.FLAGS))            # the only map with flags
+        gun = f'{base}GameMode_GoldenGun.GameMode_GoldenGun_C'
+        self.assertEqual(r.map_for(gun, WATTS), WATTS + '_Gold')              # a copy of the map with golden guns
+        self.assertEqual(r.map_for(TEAM_PWN, WATTS), WATTS)
+        self.assertEqual({r.pick_match(map_path=WATTS) for _ in range(20)}, {(TEAM_PWN, WATTS)})
+        self.assertEqual(r.pick_match(TEAM_PWN, WATTS), (TEAM_PWN, WATTS))    # a custom match stays as chosen,
+        self.assertEqual(r.pick_match(koth, WATTS), (koth, flash))            # unless it could never be won
+
     def test_leaving_the_lobby_cancels_the_match(self):
         r = self.r
         _, t = r.handle('POST', '/matchmaking', {}, {})
@@ -146,7 +165,7 @@ class Matches(unittest.TestCase):
         self.assertNotIn(t['lobbyId'], r.STATE['start_at'])
 
     def custom(self, **settings):
-        s = {'map': 'PM_Watts_Master', 'gameMode': CTF, 'maxPlayers': 10, 'matchScoreGoal': 5, 'matchTime': 300, **settings}
+        s = {'map': 'PM_Watts_Master', 'gameMode': TEAM_PWN, 'maxPlayers': 10, 'matchScoreGoal': 5, 'matchTime': 300, **settings}
         _, lobby = self.r.handle('POST', '/lobby', {}, {'uid': 'mine', 'creatorID': self.r.USER_ID, 'lobbySettings': s})
         self.assertEqual((lobby['uid'], lobby['creatorID']), ('mine', self.r.USER_ID))
         self.r.handle('PUT', '/lobby/mine/member/me/state', {}, {'loadout': {'characterId': VEX}, 'ready': True})
@@ -157,7 +176,7 @@ class Matches(unittest.TestCase):
     def test_custom_match(self):
         url = self.custom(map='PM_Watts_Master?bAllowReplacementPlayerBots=true?PlayerBotAutoFillSize=9?PlayerBotDifficulty=4',
                           autoBalanceTeams=True)
-        self.assertTrue(url.startswith(f'{WATTS}?game={CTF}?'))
+        self.assertTrue(url.startswith(f'{WATTS}?game={TEAM_PWN}?'))
         for part in ('AutoFillSize=9?', 'BotDifficulty=4?', 'GoalScore=5?', 'MatchDurationSeconds=300?', 'SPCharacter=' + VEX.replace('-', '')):
             self.assertIn(part, url)
 

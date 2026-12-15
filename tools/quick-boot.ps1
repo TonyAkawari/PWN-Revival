@@ -4,7 +4,7 @@
 # The game ignores a map on its command line, so this writes it to the PWND user config.
 # The launcher removes those settings again the next time it starts.
 param(
-    [string]$Map = 'NeoNY',              # part of the asset name: NeoNY, Holtz, WoodforkPrime, OldSchool, Oregon, Watts...
+    [string]$Map = 'NeoNY',              # a full /Game/ path, or part of the asset name: NeoNY, Holtz, WoodforkPrime, OldSchool, Oregon, Watts...
     [string]$Mode = 'Deathmatch',        # Deathmatch, TeamDeathmatch, Pwn, TeamPwn, CTF, KOTH, PwnBall...
     [int]$Bots = 6,
     [int]$Difficulty = 1,                # 0 Easy, 1 Medium, 2 Hard, 3 Dynamic, 4 Random, 5 Random per spawn
@@ -14,7 +14,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $data = if ($env:PWND_REVIVAL_DATA) { $env:PWND_REVIVAL_DATA } else { Join-Path $env:LOCALAPPDATA 'PWNDRevival' }
 $known = Get-Content (Join-Path $data 'cache\gamedata.json') -Raw -Encoding UTF8 | ConvertFrom-Json
-$mapPath = $known.maps.PSObject.Properties.Value | Where-Object { $_ -match "/PM_$Map(_Master)?$" } | Select-Object -First 1
+$mapPath = if ($Map -like '/Game/*') { $Map } else { $known.maps.PSObject.Properties.Value | Where-Object { $_ -match "/PM_$Map(_Master)?$" } | Select-Object -First 1 }
 $modePath = $known.modes.PSObject.Properties.Value | Where-Object { $_ -match "\.GameMode_(PwnZone_)?${Mode}_C$" } | Select-Object -First 1
 if (!$mapPath) { throw "Unknown map $Map" }
 if (!$modePath) { throw "Unknown mode $Mode" }

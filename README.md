@@ -45,13 +45,35 @@ duplicate loot pay too. A crate costs 500 in the launcher; the store inside the 
 |---|---|
 | BOTS | Quick Play bot difficulty. Custom Match has its own setting in the lobby |
 | MAPS | The 5 finished maps, or all 16 (also in Custom Match and Practice). The other 11 were never finished |
-| MODES | Quick Play uses the 4 classic modes, or all 15 |
+| MODES | Quick Play uses the 4 classic modes, or all that work with bots (see [Game modes](#game-modes)) |
 | UNLOCKS | ALL: every cosmetic is yours. EARN: win them from crates |
 | SCREEN | Game setting, windowed or fullscreen |
 | UNFINISHED MAPS | Materials from the finished maps, or the developers' checkerboard |
 | NAME | Your name in the game. Empty: your Steam name, or "Player" without Steam. Changing it never touches your progress |
 
 Changes apply the next time you press LAUNCH GAME.
+
+## Game modes
+Choose one in **Custom Match** (MODE, in Match Settings), or let **Quick Play** pick. Hold **Tab** in a match to see the mode,
+the goal and the score.
+
+| Mode | How to score | Maps |
+|---|---|---|
+| Deathmatch, Team Deathmatch | Kills | All 16 |
+| Free-for-all Pwn, Team Pwn | Pwns: finish off enemies who are down, and save your own | All 16 |
+| Golden Gun, solo and team | Only kills made with the golden gun. Fetch it where the medium health packs are | 12 |
+| Team Pwn Zone Classic | Pwns, but only inside the x2 zone | 14, not FlashPoint and GunStock |
+| Team Dominion | Stand on a point to capture it. Captured points score over time | Oregon ("The Pit") |
+| Team King of the Hill | Stand on the zone to capture it and hold it | FlashPoint, GunStock |
+| Team Gold Rush | Collect coins from kills and bring them to the cash machine | Neo New York |
+| PwnBall | Get the ball and shoot it into the goal | Old School |
+| Capture the Flag (Custom Match only) | Bring the enemy flag to your base. The bots don't go for the flags | Opposing Worlds |
+
+Some of these were never finished by the developers. The setup repairs what it can from your own game files: it adds the
+missing scoreboards, puts golden guns on the maps, and shows the MODE list, which the game only showed to its developers.
+Solo King of the Hill, solo Gold Rush and Siege are left out, because nobody could score in them when we tried.
+
+If you choose a mode and a map that don't go together, the match starts on a map where the mode can be won.
 
 ## Make your own map textures
 The 11 unfinished maps are yours to decorate: pick from the game's textures or use your own images, for all maps or just
@@ -64,7 +86,7 @@ Older copies are kept in `backups` there, and a damaged save is restored from th
 ## What it changes on your PC
 It only adds files to the PWND folder and never modifies the original ones:
 - `PWNDClient-Offline.exe`: a patched copy of the game's exe ([what is patched](docs/CLIENT_PATCHES.md)), and `steam_appid.txt`
-- up to three `PWND-WindowsClient_N_P.pak` files, built on your PC from your own game files
+- up to five `PWND-WindowsClient_N_P.pak` files (about 35 MB), built on your PC from your own game files
 
 **UNINSTALL** in the launcher removes them again and keeps your saves.
 

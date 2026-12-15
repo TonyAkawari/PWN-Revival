@@ -4,8 +4,10 @@ install  (every launch; quick when nothing changed)
   PWNDClient-Offline.exe       patched copy of the game exe
   steam_appid.txt              lets the exe get a login ticket from Steam when started directly
   PWND-WindowsClient_1_P.pak   panel texture instead of the checkerboard      \\
-  PWND-WindowsClient_2_P.pak   all 16 maps in the Custom Match/Practice lists  > built here, from the
-  PWND-WindowsClient_3_P.pak   game materials on the unfinished maps          /  player's own game files
+  PWND-WindowsClient_2_P.pak   more modes and maps in the Custom Match lists   > built here, from the
+  PWND-WindowsClient_3_P.pak   game materials on the unfinished maps           |  player's own game files
+  PWND-WindowsClient_4_P.pak   scoreboards for unfinished modes, MODE dropdown |
+  PWND-WindowsClient_5_P.pak   maps with golden guns                          /
 uninstall removes exactly these.
 """
 import hashlib
@@ -15,6 +17,7 @@ import re
 import struct
 
 import itemtable
+import modes
 import textures
 from names import DEFAULT_NAME, clean_name
 from pakfile import PakReader, write_pak
@@ -28,11 +31,11 @@ ORIG = os.path.join(BIN, 'PWNDClient-Win64-Shipping.exe')
 PATCHED = os.path.join(BIN, 'PWNDClient-Offline.exe')
 APPID = os.path.join(BIN, 'steam_appid.txt')
 GAME_PAK = os.path.join(PAKS, 'PWND-WindowsClient.pak')
-PANEL, MAPS, MATERIALS = (os.path.join(PAKS, f'PWND-WindowsClient_{n}_P.pak') for n in (1, 2, 3))
+PANEL, LISTS, MATERIALS, MODES, GOLD = (os.path.join(PAKS, f'PWND-WindowsClient_{n}_P.pak') for n in (1, 2, 3, 4, 5))
 GAME_DIR_FILE = os.path.join(DATA_DIR, 'game_dir.txt')
 STEAM_APPID = '553660'
 EXE_SIZE = 63350272
-BUILDER = 2                  # raise when the generated files change, so existing caches are rebuilt
+BUILDER = 3                  # raise when the generated files change, so existing caches are rebuilt
 
 _URL_OLD = '73003a002f002f006100700069002e00700077006e0064002e0063006f006d0000'
 _URL_NEW = '3a002f002f003100320037002e0030002e0030002e0031003a0038003000390039'
@@ -196,7 +199,8 @@ def _cache_key(game):
     return hashlib.sha1(repr(parts).encode()).hexdigest()
 
 
-CACHED = {'panel.pak': PANEL, 'maps.pak': MAPS, 'materials.pak': MATERIALS}
+# made from the game -> where it goes; the two lists are alternatives
+CACHED = {'panel.pak': PANEL, 'lists.pak': LISTS, 'lists16.pak': LISTS, 'materials.pak': MATERIALS, 'modes.pak': MODES, 'gold.pak': GOLD}
 
 
 def build_cache(game):
@@ -211,13 +215,16 @@ def build_cache(game):
         return 'Game data is ready'
     pak = PakReader(os.path.join(game, GAME_PAK))
     table = itemtable.ItemTable(pak.read(itemtable.REL + '.uasset'), pak.read(itemtable.REL + '.uexp'))
-    uasset, uexp, _ = table.with_all_maps()
-    write_pak(os.path.join(CACHE_DIR, 'maps.pak'), {itemtable.REL + '.uasset': uasset, itemtable.REL + '.uexp': uexp})
+    for name, all_maps in (('lists.pak', False), ('lists16.pak', True)):
+        uasset, uexp, _ = table.patched(modes.PLAYABLE, all_maps)
+        write_pak(os.path.join(CACHE_DIR, name), {itemtable.REL + '.uasset': uasset, itemtable.REL + '.uexp': uexp})
     write_pak(os.path.join(CACHE_DIR, 'panel.pak'), textures.panel_files(pak))
     try:
         write_pak(os.path.join(CACHE_DIR, 'materials.pak'), textures.material_files(pak))
     except textures.LookError as e:
         raise SetupError(f'textures/materials.json: {e}.') from None
+    write_pak(os.path.join(CACHE_DIR, 'modes.pak'), modes.mode_files(pak))
+    write_pak(os.path.join(CACHE_DIR, 'gold.pak'), modes.golden_files(pak))
     write_json(GAMEDATA, table.backend_data())
     with open(keyfile, 'w') as f:
         f.write(key)
@@ -227,12 +234,13 @@ def build_cache(game):
 def install_paks(game):
     st = load_settings()
     want = {'panel.pak': st.get('new_textures', True), 'materials.pak': st.get('new_textures', True),
-            'maps.pak': st.get('quick_maps') == 'all'}
+            'lists16.pak': st.get('quick_maps') == 'all', 'lists.pak': st.get('quick_maps') != 'all', 'modes.pak': True,
+            'gold.pak': True}
     for name, rel in CACHED.items():
         dst = os.path.join(game, rel)
         if want[name]:
             _install(dst, _read(os.path.join(CACHE_DIR, name)))
-        elif os.path.exists(dst):
+        elif os.path.exists(dst) and not any(want[n] for n, r in CACHED.items() if r == rel):
             try:
                 os.remove(dst)
             except PermissionError:
@@ -277,7 +285,7 @@ def clean_config(config_dir=None):
 def uninstall(chosen=None):
     game = find_game(chosen)
     yield 'GAME', game
-    for rel in (PATCHED, PANEL, MAPS, MATERIALS, APPID):
+    for rel in (PATCHED, PANEL, LISTS, MATERIALS, MODES, GOLD, APPID):
         p = os.path.join(game, rel)
         if not os.path.exists(p):
             continue

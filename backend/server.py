@@ -68,6 +68,8 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 with _handle_lock:                        # one at a time: handlers read, change and write the saves
                     status, payload = routes.handle(self.command, path, parse_qs(url.query), body)
+                    while routes.NOTES:
+                        log(routes.NOTES.pop(0))
         except Exception as e:
             log(f'ERROR in {self.command} {path}\n{traceback.format_exc()}')
             status, payload = 500, {'httpStatusCode': 500, 'errorCode': 'SERVER_ERROR', 'message': repr(e)}

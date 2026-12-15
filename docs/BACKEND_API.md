@@ -34,7 +34,7 @@ What the PWND client expects from `api.pwnd.com`, worked out from its requests a
 ## Custom Match
 `POST /lobby` with the client's own `uid` and `creatorID`. Keep both: the client is the host only if `creatorID` is its user
 id. Settings arrive at `PUT /lobby/{id}/settings`; the host starts with `POST /lobby/{id}/start`, where `map` also
-carries the bot options. "Auto-fill bots: Disabled" arrives as `autoBalanceTeams: false`.
+carries the bot options. `gameMode` is the class path of the chosen mode. "Auto-fill bots: Disabled" arrives as `autoBalanceTeams: false`.
 
 ## A map instead of a server
 `netAddress` isn't an address here but a local map, so `open` loads the match on this PC:
