@@ -5,7 +5,7 @@ install  (every launch; quick when nothing changed)
   steam_appid.txt              lets the exe get a login ticket from Steam when started directly
   PWND-WindowsClient_1_P.pak   panel texture instead of the checkerboard      \\
   PWND-WindowsClient_2_P.pak   all 16 maps in the Custom Match/Practice lists  > built here, from the
-  PWND-WindowsClient_3_P.pak   real textures on the unfinished maps           /  player's own game files
+  PWND-WindowsClient_3_P.pak   game materials on the unfinished maps          /  player's own game files
 uninstall removes exactly these.
 """
 import hashlib
@@ -28,11 +28,11 @@ ORIG = os.path.join(BIN, 'PWNDClient-Win64-Shipping.exe')
 PATCHED = os.path.join(BIN, 'PWNDClient-Offline.exe')
 APPID = os.path.join(BIN, 'steam_appid.txt')
 GAME_PAK = os.path.join(PAKS, 'PWND-WindowsClient.pak')
-PANEL, MAPS, REAL = (os.path.join(PAKS, f'PWND-WindowsClient_{n}_P.pak') for n in (1, 2, 3))
+PANEL, MAPS, MATERIALS = (os.path.join(PAKS, f'PWND-WindowsClient_{n}_P.pak') for n in (1, 2, 3))
 GAME_DIR_FILE = os.path.join(DATA_DIR, 'game_dir.txt')
 STEAM_APPID = '553660'
 EXE_SIZE = 63350272
-BUILDER = 1                  # raise when the generated files change, so existing caches are rebuilt
+BUILDER = 2                  # raise when the generated files change, so existing caches are rebuilt
 
 _URL_OLD = '73003a002f002f006100700069002e00700077006e0064002e0063006f006d0000'
 _URL_NEW = '3a002f002f003100320037002e0030002e0030002e0031003a0038003000390039'
@@ -196,7 +196,7 @@ def _cache_key(game):
     return hashlib.sha1(repr(parts).encode()).hexdigest()
 
 
-CACHED = {'panel.pak': PANEL, 'maps.pak': MAPS, 'real.pak': REAL}
+CACHED = {'panel.pak': PANEL, 'maps.pak': MAPS, 'materials.pak': MATERIALS}
 
 
 def build_cache(game):
@@ -214,7 +214,10 @@ def build_cache(game):
     uasset, uexp, _ = table.with_all_maps()
     write_pak(os.path.join(CACHE_DIR, 'maps.pak'), {itemtable.REL + '.uasset': uasset, itemtable.REL + '.uexp': uexp})
     write_pak(os.path.join(CACHE_DIR, 'panel.pak'), textures.panel_files(pak))
-    write_pak(os.path.join(CACHE_DIR, 'real.pak'), textures.real_files(pak))
+    try:
+        write_pak(os.path.join(CACHE_DIR, 'materials.pak'), textures.material_files(pak))
+    except textures.LookError as e:
+        raise SetupError(f'textures/materials.json: {e}.') from None
     write_json(GAMEDATA, table.backend_data())
     with open(keyfile, 'w') as f:
         f.write(key)
@@ -223,7 +226,7 @@ def build_cache(game):
 
 def install_paks(game):
     st = load_settings()
-    want = {'panel.pak': st.get('new_textures', True), 'real.pak': st.get('new_textures', True),
+    want = {'panel.pak': st.get('new_textures', True), 'materials.pak': st.get('new_textures', True),
             'maps.pak': st.get('quick_maps') == 'all'}
     for name, rel in CACHED.items():
         dst = os.path.join(game, rel)
@@ -274,7 +277,7 @@ def clean_config(config_dir=None):
 def uninstall(chosen=None):
     game = find_game(chosen)
     yield 'GAME', game
-    for rel in (PATCHED, PANEL, MAPS, REAL, APPID):
+    for rel in (PATCHED, PANEL, MAPS, MATERIALS, APPID):
         p = os.path.join(game, rel)
         if not os.path.exists(p):
             continue

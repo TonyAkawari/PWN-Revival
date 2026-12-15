@@ -822,7 +822,7 @@ namespace PwndLauncher
             "Quick Play picks from the 4 classic modes or from all 15.",
             "ALL: every cosmetic is yours. EARN: start with the basics and win the rest from loot crates.",
             "How the game window opens. GAME SETTING keeps what you chose in the game's own options.",
-            "TEXTURED: real materials on the unfinished maps. ORIGINAL: the developers' checkerboard.",
+            "TEXTURED: materials from the finished maps. ORIGINAL: checkerboard. To make your own, see the textures folder.",
             "Your name in the game. Left empty, it's your Steam name, or \"Player\" when Steam isn't running." };
 
         void DrawOptions(Graphics g)

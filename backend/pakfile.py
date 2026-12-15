@@ -8,6 +8,10 @@ MAGIC, VERSION = 0x5A6F12E1, 4
 FOOTER = 1 + 4 + 4 + 8 + 8 + 20        # encrypted flag, magic, version, index offset, index size, sha1
 
 
+MIN_SIZE = 1 << 20                     # the game crashed while loading from a 20 KB pak
+PADDING = 'PWND/Content/PWNDRevival/padding.bin'
+
+
 class PakError(Exception):
     pass
 
@@ -84,6 +88,9 @@ def _fstring(s):
 
 def write_pak(path, files):
     """files: {'PWND/Content/...': bytes}. Written to a temp file first, then moved into place."""
+    missing = MIN_SIZE - sum(map(len, files.values()))
+    if missing > 0:
+        files = {**files, PADDING: b'\0' * missing}
     blob, index = bytearray(), bytearray()
     for name, data in files.items():
         tail = struct.pack('<QQI', len(data), len(data), 0) + hashlib.sha1(data).digest() + b'\0' + struct.pack('<I', 0)

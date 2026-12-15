@@ -15,7 +15,7 @@ DATA_DIR = os.environ.get('PWND_REVIVAL_DATA') or os.path.join(
     os.environ.get('LOCALAPPDATA') or os.path.expanduser('~'), 'PWNDRevival')
 CACHE_DIR = os.path.join(DATA_DIR, 'cache')          # generated from the game, safe to delete
 BACKUP_DIR = os.path.join(DATA_DIR, 'backups')
-TEXTURE_DIR = os.path.join(APP_DIR, 'textures')      # our panel pattern + CC0 textures
+TEXTURE_DIR = os.path.join(APP_DIR, 'textures')      # materials.json, our panel images, the player's own images
 
 SETTINGS = os.path.join(DATA_DIR, 'pwnd_settings.json')
 PROGRESS = os.path.join(DATA_DIR, 'pwnd_progress.json')

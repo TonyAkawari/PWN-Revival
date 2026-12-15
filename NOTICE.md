@@ -10,5 +10,5 @@ the developers or publishers of PWND, or by Valve. PWND and its names, character
 - Rights holders with concerns: please open an issue.
 
 ## Third-party parts
-- Material textures: [ambientCG](https://ambientcg.com), CC0 1.0. See [textures/CREDITS.md](textures/CREDITS.md).
+- The images in `textures/` were made for this project. See [textures/CREDITS.md](textures/CREDITS.md).
 - Release downloads include Python and Pillow, packed with PyInstaller. Their licences are in the `licenses` folder.

@@ -1,9 +1,14 @@
 """Checks against a real PWND install. Skipped where there is none (for example on GitHub)."""
+import json
 import os
 import struct
+import tempfile
 import unittest
+from unittest import mock
 
-import helpers  # noqa: F401  (sets up the import path)
+from PIL import Image
+
+import helpers
 
 import itemtable
 import setup_game
@@ -71,10 +76,59 @@ class RealGame(unittest.TestCase):
             itemtable.MAP_NAMES = original
 
     def test_textures(self):
-        for files in (textures.panel_files(self.pak), textures.real_files(self.pak)):
+        materials = textures.material_files(self.pak)
+        self.assertEqual(len(materials), 2 * 9)                       # 8 colours, and a second dark gray
+        for files in (textures.panel_files(self.pak), materials):
             for name in files:
                 if name.endswith('.uasset'):
+                    self.assertIn(name, self.pak.entries)             # replaces a file of the game
                     self.assertFalse(Package(files[name], files[name[:-7] + '.uexp']).verify_hashes(), name)
+        for name in materials:
+            if name.endswith('.uasset'):                              # and only uses things the game has
+                for used in Package(materials[name], materials[name[:-7] + '.uexp']).names:
+                    if used.startswith('/Game/'):
+                        self.assertIn(used.replace('/Game/', 'PWND/Content/', 1) + '.uasset', self.pak.entries)
+
+    def looks(self, text, image=None):
+        """material_files() with this materials.json."""
+        folder = tempfile.mkdtemp(dir=helpers.DATA)
+        with open(os.path.join(folder, 'materials.json'), 'w') as f:
+            f.write(text if isinstance(text, str) else json.dumps(text))
+        if image:
+            Image.new('RGB', (300, 200), (200, 30, 90)).save(os.path.join(folder, image))
+        with mock.patch.multiple(textures, TEXTURE_DIR=folder, LOOKS=os.path.join(folder, 'materials.json')):
+            return textures.material_files(self.pak)
+
+    def test_own_image_on_one_map(self):
+        tile = 'City01/Garage_02/TX/Tile_01_D'
+        files = self.looks({'all maps': {'Red': {'texture': tile, 'size': 2}},
+                            'Golwin': {'Red': {'texture': 'my wall.png'}, 'Blue': {'texture': tile}}}, 'my wall.png')
+        names = {n.rsplit('/', 1)[1] for n in files}
+        self.assertTrue({'Mat_Basic_TileRed.uasset', 'Mat_Golwi_TileRed.uasset', 'Mat_Golwi_TileBlue.uasset',
+                         'PR0000.ubulk', 'PM_Golwin_Master.umap'} <= names)
+        umap = next(n for n in files if n.endswith('.umap'))
+        original = self.pak.read(umap)
+        self.assertEqual(len(files[umap]), len(original))
+        pkg = Package(files[umap], b'')
+        self.assertFalse(pkg.verify_hashes())
+        self.assertEqual(pkg.imports, Package(original, b'').imports)
+        self.assertIn('Mat_Golwi_TileRed', pkg.names)
+        self.assertIn('Mat_Basic_TileGreen', pkg.names)               # not changed for this map
+        for n in files:
+            if n.endswith('.uasset'):
+                self.assertFalse(Package(files[n], files[n[:-7] + '.uexp']).verify_hashes(), n)
+
+    def test_mistakes_are_explained(self):
+        good = {'texture': 'City01/Garage_02/TX/Tile_01_D'}
+        for text, message in (('{"all maps": {"Red": {}', 'line 1'), ({'Wats': {}}, 'unknown map "Wats"'),
+                              ({'all maps': {'Pink': good}}, 'unknown colour "Pink"'),
+                              ({'all maps': {'Red': {}}}, 'needs a "texture"'),
+                              ({'all maps': {'Red': {'texture': 'nope'}}}, 'no texture "nope"'),
+                              ({'all maps': {'Red': {'texture': 'a.png'}}}, '"a.png" is not in'),
+                              ({'all maps': {'Red': {**good, 'size': 0}}}, '"size" of Red'),
+                              ({'all maps': {'Red': {**good, 'tint': 'red'}}}, '"tint" must')):
+            with self.assertRaisesRegex(textures.LookError, message):
+                self.looks(text)
 
 
 if __name__ == '__main__':

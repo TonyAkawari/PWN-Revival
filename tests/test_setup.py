@@ -18,7 +18,8 @@ class Paks(unittest.TestCase):
         p = os.path.join(DATA, 'x.pak')
         pakfile.write_pak(p, files)
         r = pakfile.PakReader(p)
-        self.assertEqual({n: r.read(n) for n in r.entries}, files)
+        self.assertEqual({n: r.read(n) for n in r.entries if n != pakfile.PADDING}, files)
+        self.assertGreater(os.path.getsize(p), pakfile.MIN_SIZE)
         with self.assertRaises(pakfile.PakError):
             r.read('missing')
 

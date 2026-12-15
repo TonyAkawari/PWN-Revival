@@ -4,6 +4,7 @@
   pwnd_backend setup [--game DIR] [--no-steam]    prepare the game (safe to repeat)
   pwnd_backend uninstall                          remove everything setup added to the game
   pwnd_backend report                             make a problem report zip
+  pwnd_backend textures                           open a page with the game's textures (docs/RETEXTURING.md)
   pwnd_backend where                              print the game folder
 
 setup/uninstall/report print one line per step: "GAME <dir>", "OK <text>", "FAIL <text>", "NOTFOUND <text>",
@@ -27,6 +28,7 @@ def main(argv=None):
             p.add_argument('--no-steam', action='store_true', help='Steam is not running')
     sub.add_parser('report')
     sub.add_parser('where')
+    sub.add_parser('textures')
     a = ap.parse_args(argv)
     for stream in (sys.stdout, sys.stderr):
         if stream is not None and hasattr(stream, 'reconfigure'):
@@ -43,6 +45,15 @@ def main(argv=None):
         try:
             if a.cmd == 'where':
                 print('GAME', setup_game.find_game())
+                return 0
+            if a.cmd == 'textures':
+                import os
+                from catalogue import make_catalogue
+                print('Reading the game textures...', flush=True)
+                path, count = make_catalogue()
+                print('FILE', path)
+                print('OK', count, 'textures')
+                os.startfile(path)
                 return 0
             steps = setup_game.install(a.game, not a.no_steam) if a.cmd == 'setup' else setup_game.uninstall(a.game)
             for kind, text in steps:

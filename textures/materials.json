@@ -1,0 +1,12 @@
+{
+  "all maps": {
+    "Gray":     {"texture": "City01/Garage_03/TX/Concrete_03A_D",   "size": 4, "tint": "#B1AEA6"},
+    "DarkGray": {"texture": "City01/Garage_02/TX/Tile_01_D",        "size": 4, "tint": "#737F8E"},
+    "Red":      {"texture": "City02/Works_01/TX/PanelI_D",          "size": 5, "tint": "#AD4538"},
+    "Green":    {"texture": "City02/Works_01/TX/Scaffold_02_D",     "size": 5, "tint": "#508161"},
+    "Blue":     {"texture": "City02/Works_01/TX/PanelI_D",          "size": 5, "tint": "#38699E"},
+    "Orange":   {"texture": "City01/Garage_03/TX/DoorGarage_02_D",  "size": 4, "tint": "#DA8138"},
+    "Purple":   {"texture": "City02/Works_01/TX/Scaffold_02_D",     "size": 5, "tint": "#70509A"},
+    "Yellow":   {"texture": "City02/Works_01/TX/PanelG_01_D",       "size": 5, "tint": "#D4A238"}
+  }
+}

@@ -16,5 +16,12 @@ in the header must change too.
 `bEnabledForPlay` and `bAllowSelection` decide what the Custom Match and Practice lists show. Boolean values are inside the
 property tag, so switching them doesn't change the size.
 
-**Textures** (`backend/textures.py`). The unfinished maps share a few grid materials. Their textures are 512×512: DXT5 for
-colour, BC5 for normals. Setup writes new pixels into copies of the player's own texture files.
+**Materials and textures** (`backend/textures.py`). The unfinished maps share eight materials,
+`WackyFactory01/Mat/Mat_Basic_Tile<Colour>`. Setup replaces each with a small instance of `Mat_Enviro_Master`, the material
+of the finished maps: a copy of the player's `Cardboard_Mat_INST` with other names, tint and `UVTiling`. A look for one map
+renames the materials in that map's `.umap` header to names of the same length, so nothing else in the map moves. A player's
+image becomes a copy of the 512×512 DXT5 texture `Gray03` with new pixels. Surfaces without a material use an engine grid
+texture (DXT5 for the pattern, BC5 for the relief).
+
+**Small paks crash the game.** It crashed while loading from a 20 KB pak; the same files in a pak of 1 MB work. `write_pak`
+adds padding.

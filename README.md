@@ -48,10 +48,14 @@ duplicate loot pay too. A crate costs 500 in the launcher; the store inside the 
 | MODES | Quick Play uses the 4 classic modes, or all 15 |
 | UNLOCKS | ALL: every cosmetic is yours. EARN: win them from crates |
 | SCREEN | Game setting, windowed or fullscreen |
-| UNFINISHED MAPS | Real materials, or the developers' checkerboard |
+| UNFINISHED MAPS | Materials from the finished maps, or the developers' checkerboard |
 | NAME | Your name in the game. Empty: your Steam name, or "Player" without Steam. Changing it never touches your progress |
 
 Changes apply the next time you press LAUNCH GAME.
+
+## Make your own map textures
+The 11 unfinished maps are yours to decorate: pick from the game's textures or use your own images, for all maps or just
+one, by editing a text file. See the [retexturing guide](docs/RETEXTURING.md).
 
 ## Your progress
 Saves are in `%LOCALAPPDATA%\PWNDRevival`, separate from the program, so you can replace or move the launcher.
@@ -87,9 +91,9 @@ Tests: `python -m unittest discover -s tests`. The ones that need the game are s
 |---|---|
 | `launcher/` | The launcher (C#) |
 | `backend/` | Server, game setup, file formats (Python) |
-| `textures/` | Replacement textures ([credits](textures/CREDITS.md)) |
+| `textures/` | How the unfinished maps look ([guide](docs/RETEXTURING.md)) |
 | `tools/` | Release build, and a script that boots straight into a map |
 | `docs/` | [Server API](docs/BACKEND_API.md), [exe patches](docs/CLIENT_PATCHES.md), [file formats](docs/FILE_FORMATS.md) |
 
 ## Licence
-Code: [GPL-3.0](LICENSE). Textures: CC0, see [credits](textures/CREDITS.md).
+Code: [GPL-3.0](LICENSE). Images in `textures/`: CC0, see [credits](textures/CREDITS.md).

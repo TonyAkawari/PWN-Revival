@@ -29,7 +29,7 @@ subprocess.run(['cmd', '/c', os.path.join(ROOT, 'launcher', 'build.bat')], check
 subprocess.run([sys.executable, '-m', 'PyInstaller', '--noconfirm', '--clean', '--onedir', '--console',
                 '--name', 'pwnd-backend', '--icon', os.path.join(ROOT, 'launcher', 'launcher.ico'),
                 '--paths', os.path.join(ROOT, 'backend'),
-                '--hidden-import', 'server', '--hidden-import', 'report', '--hidden-import', 'setup_game',
+                '--hidden-import', 'server', '--hidden-import', 'report', '--hidden-import', 'setup_game', '--hidden-import', 'catalogue',
                 '--exclude-module', 'tkinter', '--exclude-module', 'numpy', '--exclude-module', 'unittest',
                 '--distpath', OUT, '--workpath', BUILD, '--specpath', BUILD,
                 os.path.join(ROOT, 'backend', 'pwnd_backend.py')], check=True)
@@ -37,6 +37,9 @@ shutil.copy(os.path.join(ROOT, 'PWND Launcher.exe'), OUT)
 for f in ('README.md', 'LICENSE', 'NOTICE.md'):
     shutil.copy(os.path.join(ROOT, f), OUT)
 shutil.copytree(os.path.join(ROOT, 'textures'), os.path.join(OUT, 'textures'))
+shutil.copy(os.path.join(ROOT, 'docs', 'RETEXTURING.md'), os.path.join(OUT, 'textures'))
+with open(os.path.join(OUT, 'textures', 'Show game textures.bat'), 'w', newline='\r\n') as f:
+    f.write('@"%~dp0..\\pwnd-backend\\pwnd-backend.exe" textures || pause\n')
 
 # licences of what the standalone backend contains
 lic = os.path.join(OUT, 'licenses')

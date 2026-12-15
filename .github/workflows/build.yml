@@ -10,14 +10,14 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.14'
       - run: pip install -r requirements-build.txt
       - run: python -m unittest discover -s tests -v
       - run: python tools/build_release.py
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: PWND-Offline-Revival
           path: |
@@ -31,10 +31,18 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: PWND-Offline-Revival
       - shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" *.zip *.sha256 --repo "$GITHUB_REPOSITORY" --draft --title "PWND Offline Revival $GITHUB_REF_NAME"
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # a draft of the same version gets the new files; a published release is never changed
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft 2>/dev/null || echo none)
+          case "$draft" in
+            true) gh release upload "$GITHUB_REF_NAME" *.zip *.sha256 --clobber ;;
+            none) gh release create "$GITHUB_REF_NAME" *.zip *.sha256 --draft --title "PWND Offline Revival $GITHUB_REF_NAME" ;;
+            *) echo "$GITHUB_REF_NAME is already published"; exit 1 ;;
+          esac
