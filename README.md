@@ -75,6 +75,12 @@ Solo King of the Hill, solo Gold Rush and Siege are left out, because nobody cou
 
 If you choose a mode and a map that don't go together, the match starts on a map where the mode can be won.
 
+## Trophies
+**TROPHIES** in the launcher opens the trophy room: 22 bronze, 21 silver and 7 gold trophies, and a platinum for all 50. You
+earn them for wins, kills, pwns and saves, for trying characters, modes and maps, and for crates, missions and levels.
+
+A match counts once you play it to its end. Matches without bots don't count.
+
 ## Make your own map textures
 The 11 unfinished maps are yours to decorate: pick from the game's textures or use your own images, for all maps or just
 one, by editing a text file. See the [retexturing guide](docs/RETEXTURING.md).

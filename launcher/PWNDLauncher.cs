@@ -89,6 +89,10 @@ namespace PwndLauncher
         // crate shop: the in-game store is locked ("coming soon") in this build, so crates are bought here
         readonly Rectangle shopRect = new Rectangle(610, 314, 250, 28);
         bool hoverShop;
+
+        readonly Rectangle trophyRect = new Rectangle(46, 270, 206, 27);
+        volatile int trophies = -1, trophiesTotal;
+        bool hoverTrophies;
         volatile int walletCredits = -1, walletCrates, walletPrice = 500;
         volatile string shopMsg = "";
 
@@ -117,6 +121,14 @@ namespace PwndLauncher
             Match m;
             if ((m = Regex.Match(json, "\"credits\":\\s*(\\d+)")).Success) walletCredits = int.Parse(m.Groups[1].Value);
             if ((m = Regex.Match(json, "\"crates\":\\s*(\\d+)")).Success) walletCrates = int.Parse(m.Groups[1].Value);
+            if ((m = Regex.Match(json, "\"trophiesTotal\":\\s*(\\d+)")).Success) trophiesTotal = int.Parse(m.Groups[1].Value);
+            if ((m = Regex.Match(json, "\"trophies\":\\s*(\\d+)")).Success)
+            {
+                int now = int.Parse(m.Groups[1].Value), fresh = trophies < 0 ? 0 : now - trophies;
+                trophies = now;
+                if (fresh > 0 && (m = Regex.Match(json, "\"lastTrophy\":\\s*\"([^\"]*)\"")).Success)
+                    status = "Trophy unlocked: " + m.Groups[1].Value + (fresh > 1 ? " (+" + (fresh - 1) + " more)" : "");
+            }
             if ((m = Regex.Match(json, "\"price\":\\s*(\\d+)")).Success) walletPrice = int.Parse(m.Groups[1].Value);
         }
 
@@ -127,6 +139,21 @@ namespace PwndLauncher
                 if (serverOnline) ReadWallet(Http("GET", "/pwnd/wallet"));
                 Thread.Sleep(3000);
             }
+        }
+
+        void ShowTrophies()
+        {
+            string json = Http("GET", "/pwnd/trophies");
+            var list = new System.Collections.Generic.List<Trophy>();
+            try
+            {
+                foreach (System.Collections.Generic.Dictionary<string, object> t in
+                         (object[])new System.Web.Script.Serialization.JavaScriptSerializer().DeserializeObject(json))
+                    list.Add(new Trophy { Tier = (string)t["tier"], Title = (string)t["title"], Text = (string)t["text"],
+                                          Date = (string)t["date"], Have = (int)t["have"], Goal = (int)t["goal"] });
+            }
+            catch (Exception) { status = "The trophies could not be loaded."; return; }
+            using (var room = new TrophyRoom(list)) room.ShowDialog(this);
         }
 
         void BuyCrate()
@@ -500,7 +527,8 @@ namespace PwndLauncher
             hoverClose = closeRect.Contains(e.Location);
             hoverMin = minRect.Contains(e.Location);
             hoverShop = shopRect.Contains(e.Location);
-            Cursor = (hoverLaunch && ready) || hoverClose || hoverMin || hoverOpt >= 0 || hoverLink >= 0 || hoverShop ? Cursors.Hand : Cursors.Default;
+            hoverTrophies = serverOnline && trophyRect.Contains(e.Location);
+            Cursor = (hoverLaunch && ready) || hoverClose || hoverMin || hoverOpt >= 0 || hoverLink >= 0 || hoverShop || hoverTrophies ? Cursors.Hand : Cursors.Default;
             if (dragging)
             {
                 Location = new Point(Location.X + e.X - dragStart.X, Location.Y + e.Y - dragStart.Y);
@@ -515,7 +543,7 @@ namespace PwndLauncher
             if (closeRect.Contains(e.Location) || minRect.Contains(e.Location)) return;
             foreach (Rectangle r in optRects) if (r.Contains(e.Location)) return;
             foreach (Rectangle r in linkRects) if (r.Contains(e.Location)) return;
-            if (shopRect.Contains(e.Location)) return;
+            if (shopRect.Contains(e.Location) || trophyRect.Contains(e.Location)) return;
             dragging = true;
             dragStart = e.Location;
         }
@@ -530,13 +558,14 @@ namespace PwndLauncher
             for (int i = 0; i < optRects.Length; i++) if (!pressLaunch && optRects[i].Contains(e.Location)) ClickOption(i);
             for (int i = 0; i < linkRects.Length; i++) if (!pressLaunch && linkRects[i].Contains(e.Location)) ClickLink(i);
             if (!pressLaunch && shopRect.Contains(e.Location)) BuyCrate();
+            if (!pressLaunch && serverOnline && trophyRect.Contains(e.Location)) ShowTrophies();
             pressLaunch = false;
         }
 
         protected override void OnMouseLeave(EventArgs e)
         {
             base.OnMouseLeave(e);
-            hoverLaunch = hoverClose = hoverMin = hoverShop = false;
+            hoverLaunch = hoverClose = hoverMin = hoverShop = hoverTrophies = false;
             hoverOpt = hoverLink = -1;
         }
 
@@ -577,6 +606,7 @@ namespace PwndLauncher
             DrawLaunchButton(g);
             DrawOptions(g);
             DrawShop(g);
+            DrawTrophyButton(g);
             DrawFooter(g, W, H);
 
             // thin frame
@@ -792,6 +822,20 @@ namespace PwndLauncher
                 var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
                 g.DrawString(text, f, b, r, sf);
             }
+        }
+
+        void DrawTrophyButton(Graphics g)
+        {
+            Color gold = Color.FromArgb(255, 200, 60);
+            using (var path = Skewed(trophyRect, 8))
+            {
+                g.FillPath(new SolidBrush(hoverTrophies ? Color.FromArgb(120, gold) : Color.FromArgb(150, 20, 14, 50)), path);
+                using (var p = new Pen(Color.FromArgb(serverOnline ? 230 : 80, gold), 1)) g.DrawPath(p, path);
+            }
+            using (var f = new Font("Segoe UI", 12f, FontStyle.Bold, GraphicsUnit.Pixel))
+            using (var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center })
+            using (var b = new SolidBrush(Color.FromArgb(serverOnline ? 255 : 110, gold)))
+                g.DrawString("TROPHIES" + (trophies < 0 ? "" : "   " + trophies + " / " + trophiesTotal), f, b, trophyRect, sf);
         }
 
         void DrawShop(Graphics g)

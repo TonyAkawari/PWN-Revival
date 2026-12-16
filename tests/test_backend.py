@@ -85,8 +85,50 @@ class Economy(unittest.TestCase):
         self.assertEqual(self.result(stamp=5, player='someone', bWinningTeam='true'), 120)
         self.assertEqual(self.result(stamp=6, bot='true', bWinningTeam='true'), 120)
 
+    def unlocked(self):
+        return {t['id'] for t in self.r.handle('GET', '/pwnd/trophies', {}, None)[1] if t['date']}
+
+    def test_trophies_of_a_match(self):
+        self.result('GameMode_TeamPwn_C', 1, bWinningTeam='true', Kills='6', Deaths='2', Pwns='1', Saves='0', Level='3',
+                    MapName='PM_Watts_Master', LoadoutCharacter=VEX, bIsCustomMatch='false')
+        self.assertEqual(self.unlocked(), {'first_match', 'first_win', 'first_kill', 'first_pwn', 'quick', 'streak_5',
+                                           'match_level', 'careful', 'vex', 'prototype'})
+        wallet = self.r.handle('GET', '/pwnd/wallet', {}, None)[1]
+        self.assertEqual((wallet['trophies'], wallet['trophiesTotal']), (10, 51))
+
+    def test_match_without_bots_gives_no_trophies(self):
+        self.r.STATE['match'].update(map='PM_Watts_Master', mode='GameMode_TeamPwn_C', bots=0)
+        self.result(stamp=1, bWinningTeam='true', MapName='PM_Watts_Master')
+        self.assertEqual(self.unlocked(), set())
+
+    def test_every_trophy_can_be_earned(self):
+        import trophies
+        r, tier = self.r, [t[1] for t in trophies.TROPHIES]
+        self.assertEqual(len({t[0] for t in trophies.TROPHIES}), len(tier))
+        self.assertEqual((tier.count('platinum'), len(tier)), (1, 51))
+        self.assertEqual(trophies.TROPHIES[-1][5], len(tier) - 1)
+        with open(paths.SETTINGS, 'w') as f:
+            json.dump({'player_name': 'Me'}, f)
+        r.gamedata()['characters'].update({str(i): {'name': n} for i, n in enumerate(('LAW', 'SPLICE', 'ITO'))})
+        characters, maps = list(r.gamedata()['characters']), trophies.FINISHED_MAPS + trophies.PROTOTYPE_MAPS
+        r.save_progress({'credits': 500, 'crates': 5, 'experience': 16000})
+        r.handle('POST', '/pwnd/buycrate', {}, None)
+        for _ in range(5):
+            r.handle('POST', f'{ME}/inventory/{r.CRATE_ID}/consume', {}, None)
+        pr = r.load_progress()
+        trophies.add(pr, 'missions', 5)
+        r.save_progress(pr)
+        for i in range(25):
+            self.assertNotIn('platinum', self.unlocked())
+            mode, where = trophies.QUICK_MODES[i % 11], maps[i % 16]
+            r.STATE['match'].update(map=where, mode=mode, bots=5, difficulty=2, custom=i % 2 == 0)
+            self.result(mode, 100 + i, bWinningTeam='true' if i else 'false', MapName=where, Kills='10', Pwns='1', Saves='1',
+                        KillAssists='1', Level='3', Deaths='3', LoadoutCharacter=characters[i % 5])
+        self.assertEqual(self.unlocked(), {t[0] for t in trophies.TROPHIES})
+
     def test_new_name_keeps_all_progress(self):
         self.r.save_progress({'experience': 4321, 'credits': 77, 'crates': 5, 'owned': {'loot-1': 2}})
+        self.r.save_progress(self.r.load_progress())
         before = self.r.load_progress()
         for name in ('First', 'Second', ''):
             with open(paths.SETTINGS, 'w') as f:

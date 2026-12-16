@@ -54,5 +54,5 @@ With the patch, the client reports every finished match to `POST /telemetry/even
 only after a login, and not for a match you leave early.
 
 ## Our own additions
-`GET /pwnd/version`, `GET /pwnd/wallet` and `POST /pwnd/buycrate` are used by the launcher. Requests with an `Origin`
+`GET /pwnd/version`, `GET /pwnd/wallet`, `GET /pwnd/trophies` (list in `backend/trophies.py`) and `POST /pwnd/buycrate` are used by the launcher. Requests with an `Origin`
 header are refused, so web pages can't use the server.

@@ -9,9 +9,10 @@ import random
 import time
 import uuid
 
+import trophies
 from itemtable import FINISHED_MAPS
 from modes import CLASSIC, CUSTOM_ONLY, FLAGS, PLAYABLE, map_for
-from names import DEFAULT_NAME, shown_name
+from names import DEFAULT_NAME, clean_name, shown_name
 from paths import GAMEDATA, PROFILE, PROGRESS, SETTINGS
 from storage import read_save, write_save
 from version import VERSION
@@ -120,6 +121,7 @@ def buy_crate():
         return False
     pr['credits'] = int(pr['credits']) - CRATE_PRICE
     pr['crates'] = int(pr.get('crates', 0)) + 1
+    trophies.add(pr, 'bought')
     save_progress(pr)
     return True
 
@@ -137,6 +139,7 @@ def open_crate(crate_id):
             # the reveal shows "DUPLICATE +coins"; pay them for real so they don't vanish on the next refresh
             pr['credits'] = int(pr.get('credits', 0)) + DUPE_CREDITS.get(loot.get(i, {}).get('rarity'), 10)
         owned[i] = int(owned.get(i, 0)) + 1
+    trophies.add(pr, 'crates')
     save_progress(pr)
     # the reveal screen builds its cards from "opened" (not "awarded"), so list the loot in both
     items = [{'itemID': i, 'quantity': 1} for i in awarded]
@@ -210,6 +213,7 @@ def record_match(pr, minutes, custom):
         _, disp, desc, stat, total, credits = pool[name]
         if name not in d['claimed'] and st.get(stat, 0) >= total:
             d['claimed'].append(name)
+            trophies.add(pr, 'missions')
             pr['credits'] = int(pr.get('credits', 0)) + credits
             pr['crates'] = int(pr.get('crates', 0)) + 1
             pr['experience'] = int(pr.get('experience', 0)) + 250
@@ -246,6 +250,7 @@ def load_progress():
 
 
 def save_progress(pr):
+    trophies.unlock(pr, level_for(int(pr.get('experience', 0))), named=bool(clean_name(settings().get('player_name'))))
     write_save(PROGRESS, pr)
 
 
@@ -274,6 +279,9 @@ def pay_match_results(events):
         pr = load_progress()
         pr['credits'] = int(pr['credits']) + (WIN_CREDITS if won else LOSS_CREDITS)
         pr['wins' if won else 'losses'] = int(pr.get('wins' if won else 'losses', 0)) + 1
+        match = STATE['match']
+        same = match.get('mode') == e.get('GameMode') and match.get('map') == e.get('MapName')       # not Practice
+        trophies.count_match(pr, e, won, gamedata()['characters'], match if same else None)
         save_progress(pr)
 
 
@@ -364,10 +372,12 @@ def handle(method, path, q, body):
     if parts[:1] == ['pwnd']:                          # our own: used by the launcher, not by the game
         if parts[1:] == ['version']:
             return 200, {'app': 'pwnd-revival', 'version': VERSION}
+        if parts[1:] == ['trophies']:
+            return 200, trophies.listing(load_progress())
         ok = buy_crate() if parts[1:] == ['buycrate'] and method == 'POST' else True
         pr = load_progress()
         return 200 if ok else 400, {'ok': ok, 'credits': int(pr['credits']), 'crates': int(pr['crates']),
-                                    'price': CRATE_PRICE, 'level': level_for(int(pr.get('experience', 0)))}
+                                    'price': CRATE_PRICE, 'level': level_for(int(pr.get('experience', 0))), **trophies.summary(pr)}
     if parts[:2] == ['market', 'purchases']:          # crate store: /market/purchases/<player>?itemID=&costItemID=
         if (q.get('itemID') or [''])[0].lower() != CRATE_ID or not buy_crate():
             return 400, {'httpStatusCode': 400, 'errorCode': 'INSUFFICIENT_FUNDS', 'message': 'not enough credits'}
@@ -430,6 +440,15 @@ def _class(mode):
     return mode.rsplit('.', 1)[-1]
 
 
+def _about(server):
+    """What the match result doesn't say, taken from the map URL."""
+    path, *options = server['netAddress'].split('?')
+    opts = dict(o.split('=', 1) for o in options if '=' in o)
+    return {'map': _asset(path), 'mode': _class(opts.get('game', '')), 'bots': int(opts.get('PlayerBotAutoFillSize', 0)),
+            'difficulty': int(opts.get('PlayerBotDifficulty', 0)),
+            'custom': bool(STATE['lobbies'].get(server.get('lobbyId'), {}).get('isCustomMatch'))}
+
+
 def fits(mode, map_path):
     """Does the map have what the mode needs (a hill, a cash machine...)?"""
     only = PLAYABLE.get(_class(mode))
@@ -449,7 +468,7 @@ def pick_match(mode=None, map_path=None):
 
 
 # matches in progress; a restart forgets them, which is fine
-STATE = {'tickets': {}, 'lobbies': {}, 'servers': {}, 'created': {}, 'joined': {}, 'credited': set(), 'paid': set(),
+STATE = {'tickets': {}, 'lobbies': {}, 'servers': {}, 'created': {}, 'joined': {}, 'credited': set(), 'paid': set(), 'match': {},
          'start_at': {}, 'ready_at': {}, 'parties': {}}
 
 NOTES = []                # lines for the server log
@@ -715,5 +734,6 @@ def match_routes(method, parts, q, body):
             if parts[1] not in STATE['joined']:
                 STATE['joined'][parts[1]] = time.time()      # connecting; don't hand this lobby out again
                 NOTES.append('match: ' + s['netAddress'].split('?bAllow')[0])
+                STATE['match'].update(_about(s))
         return (200, s) if s else _missing('server')
     return None
